@@ -11,6 +11,7 @@ Usage:
 """
 
 import argparse
+import concurrent.futures
 import glob
 import os
 import sys
@@ -189,7 +190,16 @@ def main():
                         help="Add temporal lag/lead columns for NNLC training")
     parser.add_argument("--filter-overrides", action="store_true",
                         help="Drop rows where driver overrides (steering_pressed=True)")
+    parser.add_argument("-j", "--jobs", type=int, default=1,
+                        help="Number of parallel worker processes. 0 means use all "
+                             "available CPU cores. Default: 1 (sequential). Each worker "
+                             "holds a decoded rlog in memory, so raise this only if you "
+                             "have RAM to spare.")
     args = parser.parse_args()
+
+    if args.jobs < 0:
+        parser.error("--jobs must be >= 0")
+    jobs = args.jobs or os.cpu_count()
 
     if not os.path.isdir(args.input):
         print(f"ERROR: Input directory not found: {args.input}")
@@ -203,9 +213,15 @@ def main():
     print(f"Found {len(rlog_files)} rlog files")
 
     all_rows = []
-    for rlog_path in tqdm(rlog_files, desc="Processing rlogs"):
-        rows = extract_segment(rlog_path)
-        all_rows.extend(rows)
+    if jobs > 1:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=jobs) as executor:
+            for rows in tqdm(executor.map(extract_segment, rlog_files), total=len(rlog_files),
+                             desc="Processing rlogs"):
+                all_rows.extend(rows)
+    else:
+        for rlog_path in tqdm(rlog_files, desc="Processing rlogs"):
+            rows = extract_segment(rlog_path)
+            all_rows.extend(rows)
 
     if not all_rows:
         print("ERROR: No data extracted from any rlog files")
