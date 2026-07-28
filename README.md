@@ -251,6 +251,9 @@ python3 -m nnlc_tools.extract_lateral_data ./data -o ./output/lateral_data.csv -
 
 # Parquet format (faster for large datasets)
 python3 -m nnlc_tools.extract_lateral_data ./data -o ./output/lateral_data.parquet --format parquet
+
+# Parallel extraction (opt-in; sequential by default, see Troubleshooting)
+python3 -m nnlc_tools.extract_lateral_data ./data -o ./output/lateral_data.csv -j0
 ```
 
 ### 3. Score route quality
@@ -386,13 +389,14 @@ python -m nnlc_tools.sync_rlogs [-h] -d DEVICE -o OUTPUT [-u USER] [-p PATH] [--
 ### extract_lateral_data
 
 ```
-python -m nnlc_tools.extract_lateral_data [-h] [-o OUTPUT] [--format {csv,parquet}] [--temporal] [--filter-overrides] input
+python -m nnlc_tools.extract_lateral_data [-h] [-o OUTPUT] [--format {csv,parquet}] [--temporal] [--filter-overrides] [-j JOBS] input
 
   input               Directory containing rlog files
   -o, --output        Output file path (default: lateral_data.csv)
   --format            Output format (default: inferred from extension)
   --temporal          Add temporal lag/lead columns for NNLC training
   --filter-overrides  Drop rows where driver overrides (steering_pressed=True)
+  -j, --jobs          Parallel worker processes; 0 = all CPU cores (default: 1, sequential)
 ```
 
 ### score_routes
@@ -498,7 +502,7 @@ Standalone 3×3 feature diagnostic plot — histograms of all 11 classifier feat
 
 ### Out of memory during extraction
 
-Process fewer rlogs at a time, or use `--format parquet` which is more memory-efficient. The extractor processes segments one at a time, but the final DataFrame concatenation can be large.
+Process fewer rlogs at a time, or use `--format parquet` which is more memory-efficient. By default the extractor processes segments one at a time, but the final DataFrame concatenation can be large. If you opted into parallel extraction with `-j/--jobs`, lower the job count first — each worker holds a decoded rlog in memory.
 
 ### rsync connection refused
 
