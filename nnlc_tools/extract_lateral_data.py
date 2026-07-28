@@ -46,6 +46,17 @@ COLUMNS = [
 ]
 
 
+def resolve_jobs(jobs):
+    """Resolve a --jobs CLI value to an actual worker count.
+
+    0 means "use all available CPU cores", following the -j0 convention
+    used by tools like make and ninja.
+    """
+    if jobs < 0:
+        raise ValueError("--jobs must be >= 0")
+    return jobs or os.cpu_count()
+
+
 def find_rlogs(input_dir):
     """Find all rlog files in the input directory."""
     patterns = ["**/rlog.zst", "**/rlog.bz2", "**/rlog"]
@@ -197,9 +208,10 @@ def main():
                              "have RAM to spare.")
     args = parser.parse_args()
 
-    if args.jobs < 0:
-        parser.error("--jobs must be >= 0")
-    jobs = args.jobs or os.cpu_count()
+    try:
+        jobs = resolve_jobs(args.jobs)
+    except ValueError as e:
+        parser.error(str(e))
 
     if not os.path.isdir(args.input):
         print(f"ERROR: Input directory not found: {args.input}")
