@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO=$(find "$HOME" -maxdepth 4 -name "openpilot-nnlc-tools" -type d 2>/dev/null | head -1)
+REPO=""
+for candidate in "$HOME/git/openpilot-nnlc-tools" "/Volumes/Crucial SSD/git/openpilot-nnlc-tools"; do
+  if [[ -d "$candidate" ]]; then REPO="$candidate"; break; fi
+done
+if [[ -z "$REPO" ]]; then
+  # -L follows symlinks (e.g. ~/git -> external drive)
+  REPO=$(find -L "$HOME" -maxdepth 4 -name "openpilot-nnlc-tools" -type d 2>/dev/null | head -1)
+fi
 if [[ -z "$REPO" ]]; then
   osascript -e 'display alert "Could not find openpilot-nnlc-tools repo under home directory."'
   exit 1
